@@ -1,11 +1,33 @@
 {
   "name": "pi-usage-for-iridium",
-  "version": "0.1.0-dev.0",
+  "version": "0.1.0",
+  "description": "Pi RPC extension that pushes multi-provider quota and balance exclusively for Iridium (does nothing standalone).",
   "type": "module",
-  "private": true,
-  "files": ["index.ts", "types.ts", "providers"],
+  "license": "MIT",
+  "keywords": [
+    "pi-package",
+    "pi-extension",
+    "iridium",
+    "quota",
+    "usage"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/WindowsSov8forUs/pi-usage-for-iridium.git"
+  },
+  "homepage": "https://github.com/WindowsSov8forUs/pi-usage-for-iridium#readme",
+  "bugs": {
+    "url": "https://github.com/WindowsSov8forUs/pi-usage-for-iridium/issues"
+  },
+  "files": [
+    "index.ts",
+    "types.ts",
+    "providers"
+  ],
   "pi": {
-    "extensions": ["./index.ts"]
+    "extensions": [
+      "./index.ts"
+    ]
   },
   "peerDependencies": {
     "@earendil-works/pi-coding-agent": "*"
