@@ -1,10 +1,11 @@
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { deepseek } from "./providers/deepseek.ts";
 import { mistral } from "./providers/mistral.ts";
+import { createNewApi } from "./providers/new-api.ts";
 import { codex } from "./providers/openai-codex.ts";
 import { openrouter } from "./providers/openrouter.ts";
 import { stepfun } from "./providers/stepfun.ts";
-import type { ProviderAdapter, QuotaPayload } from "./types.ts";
+import type { Get, ProviderAdapter, QuotaPayload } from "./types.ts";
 
 const byName = new Map<string, ProviderAdapter>([
   ["openai-codex", codex],
@@ -16,6 +17,16 @@ const byName = new Map<string, ProviderAdapter>([
 function start(ctx: ExtensionContext) {
   const shutdown = new AbortController();
   const pending = new Set<string>();
+  const newApi = createNewApi();
+
+  function match(provider: string, baseUrl: string) {
+    const candidates: (ProviderAdapter | undefined)[] = [byName.get(provider), openrouter, newApi];
+    for (const adapter of candidates) {
+      if (!adapter) continue;
+      const origin = adapter.match(baseUrl);
+      if (origin) return { adapter, origin };
+    }
+  }
 
   async function refresh(model: ExtensionContext["model"]) {
     if (!model || pending.has(model.provider)) return;
@@ -24,21 +35,24 @@ function start(ctx: ExtensionContext) {
     try {
       const registry = ctx.modelRegistry;
       const baseUrl = registry.getProvider(provider)?.baseUrl ?? model.baseUrl;
-      const adapter: ProviderAdapter = byName.get(provider) ?? openrouter;
-      const origin = adapter.match(baseUrl.replace(/\/+$/, ""));
-      if (!origin) return;
+      const matched = match(provider, baseUrl.replace(/\/+$/, ""));
+      if (!matched) return;
+      const { adapter, origin } = matched;
 
       const key = await registry.getApiKeyForProvider(provider);
       if (!key || shutdown.signal.aborted) return;
+      const anonymous = { Accept: "application/json" };
       const headers = {
+        ...anonymous,
         Authorization: `Bearer ${key}`,
-        Accept: "application/json",
         ...adapter.headers?.(key),
       };
       const signal = AbortSignal.any([shutdown.signal, AbortSignal.timeout(15_000)]);
-      const get = (path: string) => fetch(origin + path, { headers, signal })
-        .then((response) => response.ok ? response.json() : undefined)
-        .catch(() => undefined);
+      // 网络失败返回 undefined，站点有响应但没有可用 JSON 时返回 null。
+      const get: Get = (path, { auth = true } = {}) =>
+        fetch(origin + path, { headers: auth ? headers : anonymous, signal })
+          .then((response) => response.ok ? response.json() : null)
+          .catch((error) => error instanceof SyntaxError ? null : undefined);
 
       const quota = await adapter.read(get, origin);
       if (!quota || shutdown.signal.aborted) return;

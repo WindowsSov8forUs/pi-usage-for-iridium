@@ -5,6 +5,7 @@ import { setImmediate } from "node:timers/promises";
 import iridiumQuota from "../index.ts";
 import { deepseek } from "../providers/deepseek.ts";
 import { mistral } from "../providers/mistral.ts";
+import { createNewApi } from "../providers/new-api.ts";
 import { codex } from "../providers/openai-codex.ts";
 import { stepfun } from "../providers/stepfun.ts";
 import type { QuotaPayload } from "../types.ts";
@@ -154,4 +155,47 @@ test("StepFun 按官方域名区分预付余额的币种，保留赠送和充值
       balance: [{ currency, total: 11.98, granted: 9.98, toppedUp: 2 }],
     });
   }
+});
+
+test("New-API 按令牌和账户的可用额度换算余额或点数", async () => {
+  function read(display: string, usage: object) {
+    const status = { quota_per_unit: 500_000, quota_display_type: display, usd_exchange_rate: 7 };
+    return createNewApi().read(async (path) => ({
+      data: path === "/api/status" ? status : usage,
+    }), "https://relay.example");
+  }
+
+  const usd = await read("USD", {
+    unlimited_quota: true, total_available: 0, user_quota: { total_available: 1_500_000 },
+  });
+  assert.deepEqual(usd, { balance: [{ currency: "USD", total: 3, granted: 0, toppedUp: 3 }] });
+
+  const cny = await read("CNY", {
+    unlimited_quota: false, total_available: 500_000, user_quota: { total_available: 250_000 },
+  });
+  assert.deepEqual(cny, { balance: [{ currency: "CNY", total: 3.5, granted: 0, toppedUp: 3.5 }] });
+
+  const tokens = await read("TOKENS", {
+    unlimited_quota: false, total_available: 800, user_quota: { total_available: 900 },
+  });
+  assert.deepEqual(tokens, { credits: { remaining: 800 } });
+});
+
+test("New-API 匿名探测遇到网络故障会重试，确认站点不匹配后停止探测", async (t) => {
+  const requests: { url: string; authenticated: boolean }[] = [];
+  t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    requests.push({ url, authenticated: new Headers(init.headers).has("authorization") });
+    if (requests.length === 1) throw new TypeError("fetch failed");
+    return Response.json({ data: {} });
+  });
+  const { emit, updates } = rpcSession(t, "deepseek", "https://relay.example/v1");
+  await setImmediate();
+  for (let i = 0; i < 2; i++) {
+    emit.agent_settled();
+    await setImmediate();
+  }
+
+  const probe = { url: "https://relay.example/api/status", authenticated: false };
+  assert.deepEqual(requests, [probe, probe]);
+  assert.deepEqual(updates, []);
 });

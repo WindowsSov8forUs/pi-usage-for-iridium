@@ -29,8 +29,8 @@ function addWindows(windows: QuotaWindow[], rateLimit: unknown, model?: string) 
 }
 
 export const codex = {
-  match() {
-    return "https://chatgpt.com";
+  match(url) {
+    return url === "https://chatgpt.com/backend-api" ? "https://chatgpt.com" : undefined;
   },
 
   headers(token) {

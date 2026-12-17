@@ -32,8 +32,10 @@ export interface QuotaCredits {
 
 export type Quota = Omit<ProviderQuota, "provider">;
 
+export type Get = (path: string, options?: { auth?: boolean }) => Promise<unknown>;
+
 export interface ProviderAdapter {
   match(baseUrl: string): string | undefined;
   headers?(apiKey: string): Record<string, string>;
-  read(get: (path: string) => Promise<unknown>, origin: string): Promise<Quota | undefined>;
+  read(get: Get, origin: string): Promise<Quota | undefined>;
 }
