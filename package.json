@@ -1,0 +1,16 @@
+{
+  "name": "pi-usage-for-iridium",
+  "version": "0.1.0-dev.0",
+  "type": "module",
+  "private": true,
+  "files": ["index.ts", "types.ts", "providers"],
+  "pi": {
+    "extensions": ["./index.ts"]
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.ts"
+  }
+}
