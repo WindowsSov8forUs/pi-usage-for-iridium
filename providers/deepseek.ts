@@ -5,7 +5,7 @@ const baseUrl = "https://api.deepseek.com";
 
 export const deepseek = {
   match(url) {
-    return url === baseUrl || url === `${baseUrl}/v1` ? baseUrl : undefined;
+    return new URL(url).origin === baseUrl ? baseUrl : undefined;
   },
 
   async read(get) {
