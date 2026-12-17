@@ -1,5 +1,5 @@
 import type { ProviderAdapter, QuotaWindow } from "../types.ts";
-import { amount, fields, text } from "./values.ts";
+import { amount, fields, isFiniteNumber, text } from "./values.ts";
 
 function accountId(token: string): string | undefined {
   const payload = token.split(".")[1];
@@ -17,20 +17,21 @@ function addWindows(windows: QuotaWindow[], rateLimit: unknown, model?: string) 
   for (const raw of [limit.primary_window, limit.secondary_window]) {
     const { limit_window_seconds: seconds, used_percent: percent, reset_at: reset } = fields(raw);
     const group = seconds === 18000 ? "session" : seconds === 604800 ? "weekly" : undefined;
-    if (!group || typeof percent !== "number" || !Number.isFinite(percent)) continue;
+    if (!group || !isFiniteNumber(percent)) continue;
 
     const window: QuotaWindow = { group, percent };
     if (model) window.model = model;
-    if (typeof reset === "number" && Number.isFinite(reset)) {
+    if (isFiniteNumber(reset)) {
       window.resetsAt = Math.round(reset * 1000);
     }
     windows.push(window);
   }
 }
 
-export const codex: ProviderAdapter = {
-  provider: "openai-codex",
-  url: "https://chatgpt.com/backend-api/wham/usage",
+export const codex = {
+  match() {
+    return "https://chatgpt.com";
+  },
 
   headers(token) {
     const headers: Record<string, string> = { originator: "pi" };
@@ -39,8 +40,8 @@ export const codex: ProviderAdapter = {
     return headers;
   },
 
-  parse(body) {
-    const usage = fields(body);
+  async read(get) {
+    const usage = fields(await get("/backend-api/wham/usage"));
     const windows: QuotaWindow[] = [];
     addWindows(windows, usage.rate_limit);
     if (Array.isArray(usage.additional_rate_limits)) {
@@ -64,4 +65,4 @@ export const codex: ProviderAdapter = {
       ...(remaining !== undefined && { credits: { remaining } }),
     };
   },
-};
+} satisfies ProviderAdapter;

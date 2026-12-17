@@ -3,12 +3,13 @@ import { amount, fields, text } from "./values.ts";
 
 const baseUrl = "https://api.deepseek.com";
 
-export const deepseek: ProviderAdapter = {
-  provider: "deepseek",
-  requiredBaseUrl: baseUrl,
-  url: `${baseUrl}/user/balance`,
+export const deepseek = {
+  match(url) {
+    return url === baseUrl || url === `${baseUrl}/v1` ? baseUrl : undefined;
+  },
 
-  parse(body) {
+  async read(get) {
+    const body = await get("/user/balance");
     const infos = fields(body).balance_infos;
     if (!Array.isArray(infos)) return;
 
@@ -25,4 +26,4 @@ export const deepseek: ProviderAdapter = {
     }
     if (balance.length) return { balance };
   },
-};
+} satisfies ProviderAdapter;

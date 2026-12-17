@@ -30,10 +30,10 @@ export interface QuotaCredits {
   currency?: string;
 }
 
+export type Quota = Omit<ProviderQuota, "provider">;
+
 export interface ProviderAdapter {
-  provider: string;
-  url: string;
-  requiredBaseUrl?: string;
+  match(baseUrl: string): string | undefined;
   headers?(apiKey: string): Record<string, string>;
-  parse(body: unknown): Omit<ProviderQuota, "provider"> | undefined;
+  read(get: (path: string) => Promise<unknown>, origin: string): Promise<Quota | undefined>;
 }
